@@ -1,14 +1,22 @@
+import Link from "next/link";
 import { getCompanies, type Company } from "@/lib/companies";
 import { growthPercent } from "@/lib/growth";
+import { pickUnit } from "@/lib/units";
 
 const number = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 });
 
 function CompanyCard({ company }: { company: Company }) {
   const results = company.annual_results;
+  const unit = pickUnit(results.map((row) => row.net_profit), 100_000_000);
 
   return (
     <section className="rounded-xl border border-zinc-300 p-5 dark:border-zinc-700">
-      <h2 className="text-xl font-semibold">{company.symbol}</h2>
+      <h2 className="text-xl font-semibold">
+        <Link href={`/stocks/${company.symbol.toLowerCase()}`} className="underline">
+          {company.symbol}
+        </Link>
+      </h2>
+
       <p className="text-sm">{company.name_th}</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         {company.business}
@@ -21,22 +29,22 @@ function CompanyCard({ company }: { company: Company }) {
         <thead>
           <tr className="border-b border-zinc-300 dark:border-zinc-700">
             <th scope="col" className="py-2 text-left">ปี</th>
-            <th scope="col">กำไรสุทธิ (ล้านบาท)</th>
+            <th scope="col">กำไรสุทธิ ({unit.label})</th>
             <th scope="col">เทียบปีก่อน</th>
           </tr>
         </thead>
         <tbody>
           {results.map((row, index) => {
             const growth = growthPercent(
-              row.net_profit_mb,
-              results[index - 1]?.net_profit_mb,
+              row.net_profit,
+              results[index - 1]?.net_profit,
             );
             return (
               <tr key={row.fiscal_year}>
                 <th scope="row" className="py-1.5 text-left font-normal">
                   {row.fiscal_year}
                 </th>
-                <td>{number.format(row.net_profit_mb)}</td>
+                <td>{number.format(row.net_profit / unit.divisor)}</td>
                 <td>
                   {growth === null
                     ? "–"

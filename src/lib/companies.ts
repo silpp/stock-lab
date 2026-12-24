@@ -3,7 +3,7 @@ import { cacheLife } from "next/cache";
 
 export type AnnualResult = {
   fiscal_year: number;
-  net_profit_mb: number;
+  net_profit: number;
   filed_on: string;
 };
 
@@ -27,7 +27,7 @@ export async function getCompanies(): Promise<Company[]> {
   const { data, error } = await createClient(url, key)
     .from("companies")
     .select(
-      "symbol, name_th, business, annual_results (fiscal_year, net_profit_mb, filed_on)",
+      "symbol, name_th, business, annual_results (fiscal_year, net_profit, filed_on)",
     )
     .order("symbol")
     .order("fiscal_year", { referencedTable: "annual_results" });
