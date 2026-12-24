@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "data:migration": "node scripts/build-data-migration.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
