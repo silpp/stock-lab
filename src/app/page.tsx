@@ -1,82 +1,87 @@
 import Link from "next/link";
-import { getCompanies, type Company } from "@/lib/companies";
-import { growthPercent } from "@/lib/growth";
+import { ChangeText } from "@/components/change-text";
+import { getChange } from "@/lib/change";
+import { getAllFinancials, type CompanyFinancials } from "@/lib/financials";
+import { formatValue } from "@/lib/format";
+import { getPeriods } from "@/lib/periods";
+import { getPrices } from "@/lib/prices";
 import { pickUnit } from "@/lib/units";
 
-const number = new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 });
+function CompanyCard({ company }: { company: CompanyFinancials }) {
+  const { symbol, quarterly_results: results, dividends } = company;
+  const prices = getPrices(company.company_id);
+  const quarters = getPeriods(results, dividends, prices, "q");
+  const latest = quarters.at(-1);
+  const ttm = getPeriods(results, dividends, prices, "ttm").at(-1);
+  if (!latest || !ttm) return null;
 
-function CompanyCard({ company }: { company: Company }) {
-  const results = company.annual_results;
-  const unit = pickUnit(results.map((row) => row.net_profit), 100_000_000);
+  const yearAgo = quarters.at(-5);
+  const unit = pickUnit(results.map((r) => r.total_revenue), 1_000_000_000);
+  const years = getPeriods(results, dividends, prices, "y");
+  const recent = years.slice(-5);
+  const largest = Math.max(...recent.map((y) => Math.abs(y.values.net_profit ?? 0)));
+
+  const headline = (key: string, name: string) => (
+    <div>
+      {name} {latest.label}
+      <b>{formatValue(latest.values[key], "money", unit)}</b>
+      <ChangeText change={getChange(latest.values[key], yearAgo?.values[key], "money")} kind="money" /> YoY
+    </div>
+  );
 
   return (
-    <section className="rounded-xl border border-zinc-300 p-5 dark:border-zinc-700">
-      <h2 className="text-xl font-semibold">
-        <Link href={`/stocks/${company.symbol.toLowerCase()}`} className="underline">
-          {company.symbol}
-        </Link>
-      </h2>
-
-      <p className="text-sm">{company.name_th}</p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        {company.business}
-      </p>
-
-      <table className="mt-4 w-full text-right text-sm tabular-nums">
-        <caption className="sr-only">
-          กำไรสุทธิรายปีของ {company.symbol}
-        </caption>
-        <thead>
-          <tr className="border-b border-zinc-300 dark:border-zinc-700">
-            <th scope="col" className="py-2 text-left">ปี</th>
-            <th scope="col">กำไรสุทธิ ({unit.label})</th>
-            <th scope="col">เทียบปีก่อน</th>
-          </tr>
-        </thead>
+    <article className="card">
+      <h2><Link className="stock-link" href={`/stocks/${symbol.toLowerCase()}`}>{symbol}</Link></h2>
+      <p className="muted">{company.name_th}<br />{company.business}</p>
+      <div className="figures">
+        {headline("net_profit", "กำไรสุทธิ")}
+        {headline("sales_revenue", "รายได้จากการขาย")}
+        <div>
+          ROE<b>{formatValue(ttm.values.roe, "percent", unit)}</b>
+          Net D/E {formatValue(ttm.values.netDebtToEquity, "times", unit)} เท่า
+        </div>
+        {latest.values.price !== null && (
+          <div>
+            ราคาสิ้น {latest.label}<b>{formatValue(latest.values.price, "baht", unit)}</b>
+            P/E {formatValue(ttm.values.pe, "times", unit)} · P/BV {formatValue(ttm.values.pbv, "times", unit)}
+          </div>
+        )}
+      </div>
+      <table className="profit-bars">
+        <caption>กำไรสุทธิรายปี ({unit.label})</caption>
         <tbody>
-          {results.map((row, index) => {
-            const growth = growthPercent(
-              row.net_profit,
-              results[index - 1]?.net_profit,
-            );
+          {recent.map((year) => {
+            const profit = year.values.net_profit ?? 0;
+            const before = years.find((y) => y.year === year.year - 1);
             return (
-              <tr key={row.fiscal_year}>
-                <th scope="row" className="py-1.5 text-left font-normal">
-                  {row.fiscal_year}
-                </th>
-                <td>{number.format(row.net_profit / unit.divisor)}</td>
+              <tr key={year.label}>
+                <th scope="row">{year.label}</th>
                 <td>
-                  {growth === null
-                    ? "–"
-                    : `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`}
+                  <i
+                    className={profit < 0 ? "negative" : ""}
+                    style={{ width: `${(Math.abs(profit) / largest) * 100}%` }}
+                  />
                 </td>
+                <td>{formatValue(profit, "money", unit)}</td>
+                <td><ChangeText change={getChange(profit, before?.values.net_profit, "money")} kind="money" /></td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </section>
+    </article>
   );
 }
 
 export default async function Home() {
-  const companies = await getCompanies();
-
+  const companies = await getAllFinancials();
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-10">
-      <h1 className="text-3xl font-bold">Stock Lab</h1>
-      <p className="mt-2">กำไรสุทธิ 5 ปีของหุ้นที่กำลังศึกษา</p>
-
-      <div className="mt-8 grid gap-5 lg:grid-cols-3">
-        {companies.map((company) => (
-          <CompanyCard key={company.symbol} company={company} />
-        ))}
+    <>
+      <h1>ภาพรวม</h1>
+      <p className="note">กดชื่อหุ้นเพื่อดูรายละเอียด</p>
+      <div className="cards">
+        {companies.map((company) => <CompanyCard key={company.symbol} company={company} />)}
       </div>
-
-      <footer className="mt-8 text-sm text-zinc-600 dark:text-zinc-400">
-        ที่มา: แบบ F45 ที่บริษัทยื่นต่อตลาดหลักทรัพย์ฯ ·
-        ทำเพื่อการเรียนรู้ ไม่ใช่คำแนะนำการลงทุน
-      </footer>
-    </main>
+    </>
   );
 }
