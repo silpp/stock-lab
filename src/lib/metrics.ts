@@ -16,9 +16,15 @@ function ratio(a: Num, b: Num): Num {
 
 const percent = (a: Num, b: Num) => calc([ratio(a, b)], (r) => r * 100);
 
-/** คำนวณตัวชี้วัดของไตรมาสที่ index โดย rows ต้องเรียงจากเก่าไปใหม่ */
-export function getMetrics(rows: QuarterlyResult[], index: number) {
-  const row = rows[index];
+/**
+ * คำนวณตัวชี้วัดของไตรมาสที่ index โดย rows ต้องเรียงจากเก่าไปใหม่
+ * row ใส่เองได้เมื่อดูแบบ 4 ไตรมาสล่าสุดหรือรายปี (ยอดรวมแล้ว) ถ้าไม่ใส่คือดูรายไตรมาส
+ */
+export function getMetrics(
+  rows: QuarterlyResult[],
+  index: number,
+  row: QuarterlyResult = rows[index],
+) {
   const yearAgo = index >= 4 ? rows[index - 4] : null;
 
   // ผลรวม 4 ไตรมาสล่าสุด (TTM)
