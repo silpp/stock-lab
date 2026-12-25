@@ -58,16 +58,16 @@ export type Dividend = {
 };
 
 export type CompanyFinancials = {
+  company_id: number;
   symbol: string;
   name_th: string;
+  business: string;
   quarterly_results: QuarterlyResult[];
   dividends: Dividend[];
 };
 
-/** คืน null เมื่อไม่มีหุ้นตัวนี้ในฐานข้อมูล */
-export async function getCompanyFinancials(
-  symbol: string,
-): Promise<CompanyFinancials | null> {
+/** งบและปันผลของหุ้นทุกตัว เรียงงบจากเก่าไปใหม่ */
+export async function getAllFinancials(): Promise<CompanyFinancials[]> {
   "use cache";
   cacheLife("minutes");
 
@@ -79,13 +79,18 @@ export async function getCompanyFinancials(
 
   const { data, error } = await createClient(url, key)
     .from("companies")
-    .select("symbol, name_th, quarterly_results (*), dividends (*)")
-    .eq("symbol", symbol)
+    .select("company_id, symbol, name_th, business, quarterly_results (*), dividends (*)")
+    .order("symbol")
     .order("fiscal_year", { referencedTable: "quarterly_results" })
     .order("quarter", { referencedTable: "quarterly_results" })
-    .order("ex_date", { referencedTable: "dividends" })
-    .maybeSingle();
+    .order("ex_date", { referencedTable: "dividends" });
 
   if (error) throw new Error(`อ่านข้อมูลจาก Supabase ไม่ได้: ${error.message}`);
   return data;
+}
+
+/** คืน null เมื่อไม่มีหุ้นตัวนี้ในฐานข้อมูล */
+export async function getCompanyFinancials(symbol: string): Promise<CompanyFinancials | null> {
+  const companies = await getAllFinancials();
+  return companies.find((company) => company.symbol === symbol) ?? null;
 }
